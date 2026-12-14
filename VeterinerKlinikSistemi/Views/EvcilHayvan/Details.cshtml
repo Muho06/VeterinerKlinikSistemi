@@ -1,0 +1,50 @@
+﻿@model VeterinerKlinikSistemi.Models.EvcilHayvan
+@{
+    ViewData["Title"] = Model.Ad;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>@Model.Ad (@Model.Tur - @Model.Irk)</h2>
+    <a asp-controller="AsiKaydi" asp-action="Create" asp-route-evcilHayvanId="@Model.Id" class="btn btn-success">Yeni Aşı Ekle</a>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        @if (!string.IsNullOrEmpty(Model.FotografUrl))
+        {
+            <img src="@Model.FotografUrl" class="img-fluid rounded shadow-sm" alt="@Model.Ad" />
+        }
+    </div>
+    <div class="col-md-8">
+        <ul class="list-group">
+            <li class="list-group-item"><strong>Doğum Tarihi:</strong> @Model.DogumTarihi.ToShortDateString()</li>
+            <li class="list-group-item"><strong>Kilo:</strong> @Model.Kilo kg</li>
+            <li class="list-group-item"><strong>Sahibi:</strong> @Model.Sahip?.AdSoyad</li>
+        </ul>
+    </div>
+</div>
+
+<h4>Aşı Geçmişi</h4>
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>Aşı Adı</th>
+            <th>Yapıldığı Tarih</th>
+            <th>Sonraki Doz</th>
+            <th>Notlar</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var asi in Model.AsiKayitlari.OrderByDescending(a => a.YapildigiTarih))
+        {
+            <tr>
+                <td>@asi.AsiAdi</td>
+                <td>@asi.YapildigiTarih.ToShortDateString()</td>
+                <td>@(asi.SonrakiDozTarihi?.ToShortDateString() ?? "-")</td>
+                <td>@asi.Notlar</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<a asp-action="Index" class="btn btn-secondary">Listeye Dön</a>

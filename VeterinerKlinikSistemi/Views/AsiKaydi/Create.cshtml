@@ -1,0 +1,44 @@
+﻿@model VeterinerKlinikSistemi.Models.AsiKaydi
+@{
+    ViewData["Title"] = "Yeni Aşı Kaydı";
+}
+
+<h2>Yeni Aşı Kaydı Ekle</h2>
+<hr />
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="mb-3">
+                <label asp-for="EvcilHayvanId" class="form-label"></label>
+                <select asp-for="EvcilHayvanId" class="form-select" asp-items="ViewBag.EvcilHayvanId"></select>
+            </div>
+            <div class="mb-3">
+                <label asp-for="AsiAdi" class="form-label"></label>
+                <input asp-for="AsiAdi" class="form-control" placeholder="Örn: Kuduz, Karma Aşı" />
+                <span asp-validation-for="AsiAdi" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="YapildigiTarih" class="form-label"></label>
+                <input asp-for="YapildigiTarih" type="date" class="form-control" />
+                <span asp-validation-for="YapildigiTarih" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="SonrakiDozTarihi" class="form-label"></label>
+                <input asp-for="SonrakiDozTarihi" type="date" class="form-control" />
+            </div>
+            <div class="mb-3">
+                <label asp-for="Notlar" class="form-label"></label>
+                <textarea asp-for="Notlar" class="form-control" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+            <a asp-action="Index" class="btn btn-secondary">İptal</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}
