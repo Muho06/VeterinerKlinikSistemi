@@ -1,0 +1,37 @@
+﻿@{
+    ViewData["Title"] = "Randevu Al";
+}
+
+<h2>Yeni Randevu Al</h2>
+<hr />
+
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label class="form-label">Evcil Hayvan</label>
+                <select name="evcilHayvanId" class="form-select" asp-items="ViewBag.EvcilHayvanId" required></select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Hizmet</label>
+                <select name="hizmetId" class="form-select" asp-items="ViewBag.HizmetId" required></select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Veteriner Hekim</label>
+                <select name="veterinerId" class="form-select" asp-items="ViewBag.VeterinerId" required></select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Randevu Tarihi ve Saati</label>
+                <input type="datetime-local" name="randevuTarihi" class="form-control" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Randevu Oluştur</button>
+            <a asp-action="Index" class="btn btn-secondary">İptal</a>
+        </form>
+    </div>
+</div>
