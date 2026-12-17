@@ -21,7 +21,7 @@ namespace VeterinerKlinikSistemi.Data
                 }
             }
 
-            string adminEmail = "b241210024@sakarya.edu.tr";
+            string adminEmail = "muhammed.ipek1@ogr.sakarya.edu.tr";
             var adminUser = await userManager.FindByEmailAsync(adminEmail);
 
             if (adminUser == null)
