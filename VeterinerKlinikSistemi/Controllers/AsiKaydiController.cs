@@ -20,133 +20,155 @@ namespace VeterinerKlinikSistemi.Controllers
             _userManager = userManager;
         }
 
-        private bool YetkiliMi(string sahipId, string? mevcutUserId)
-        {
-            return sahipId == mevcutUserId || User.IsInRole("Admin") || User.IsInRole("Veteriner");
-        }
-
         public async Task<IActionResult> Index()
         {
-            var userId = _userManager.GetUserId(User);
-            var query = _context.AsiKayitlari
-                .Include(a => a.EvcilHayvan)
-                .AsQueryable();
+            var kullaniciId = _userManager.GetUserId(User);
+            bool yoneticiVeyaVet = User.IsInRole("Admin") || User.IsInRole("Veteriner");
 
-            if (!User.IsInRole("Admin") && !User.IsInRole("Veteriner"))
+            var sorgu = _context.AsiKayitlari.Include(a => a.EvcilHayvan).AsQueryable();
+
+            if (!yoneticiVeyaVet)
             {
-                query = query.Where(a => a.EvcilHayvan!.SahipId == userId);
+                sorgu = sorgu.Where(a => a.EvcilHayvan!.SahipId == kullaniciId);
             }
 
-            var kayitlar = await query.OrderByDescending(a => a.YapildigiTarih).ToListAsync();
-            return View(kayitlar);
+            var liste = await sorgu.OrderByDescending(a => a.YapildigiTarih).ToListAsync();
+            return View(liste);
+        }
+
+        public async Task<IActionResult> Details(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var kayit = await _context.AsiKayitlari
+                .Include(a => a.EvcilHayvan)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (kayit == null) return NotFound();
+
+            var kullaniciId = _userManager.GetUserId(User);
+            if (kayit.EvcilHayvan!.SahipId != kullaniciId && !User.IsInRole("Admin") && !User.IsInRole("Veteriner"))
+                return Forbid();
+
+            return View(kayit);
         }
 
         public async Task<IActionResult> Create(int? evcilHayvanId)
         {
-            await HayvanListesiDoldurAsync(evcilHayvanId);
+            await HayvanlariYukle(evcilHayvanId);
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("AsiAdi,YapildigiTarih,SonrakiDozTarihi,Notlar,EvcilHayvanId")] AsiKaydi asiKaydi)
+        public async Task<IActionResult> Create([Bind("AsiAdi,YapildigiTarih,SonrakiDozTarihi,Notlar,EvcilHayvanId")] AsiKaydi model)
         {
-            var hayvan = await _context.EvcilHayvanlar.FindAsync(asiKaydi.EvcilHayvanId);
-            var userId = _userManager.GetUserId(User);
+            var hayvan = await _context.EvcilHayvanlar.FindAsync(model.EvcilHayvanId);
+            var kullaniciId = _userManager.GetUserId(User);
 
-            if (hayvan == null || !YetkiliMi(hayvan.SahipId, userId))
-            {
+            if (hayvan == null || (hayvan.SahipId != kullaniciId && !User.IsInRole("Admin") && !User.IsInRole("Veteriner")))
                 return Forbid();
-            }
 
             if (ModelState.IsValid)
             {
-                _context.Add(asiKaydi);
+                _context.AsiKayitlari.Add(model);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Aşı kaydı eklendi.";
                 return RedirectToAction(nameof(Index));
             }
 
-            await HayvanListesiDoldurAsync(asiKaydi.EvcilHayvanId);
-            return View(asiKaydi);
+            await HayvanlariYukle(model.EvcilHayvanId);
+            return View(model);
         }
 
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
 
-            var asi = await _context.AsiKayitlari
+            var kayit = await _context.AsiKayitlari
                 .Include(a => a.EvcilHayvan)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
-            if (asi == null) return NotFound();
+            if (kayit == null) return NotFound();
 
-            var userId = _userManager.GetUserId(User);
-            if (!YetkiliMi(asi.EvcilHayvan!.SahipId, userId)) return Forbid();
+            var kullaniciId = _userManager.GetUserId(User);
+            if (kayit.EvcilHayvan!.SahipId != kullaniciId && !User.IsInRole("Admin") && !User.IsInRole("Veteriner"))
+                return Forbid();
 
-            await HayvanListesiDoldurAsync(asi.EvcilHayvanId);
-            return View(asi);
+            await HayvanlariYukle(kayit.EvcilHayvanId);
+            return View(kayit);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,AsiAdi,YapildigiTarih,SonrakiDozTarihi,Notlar,EvcilHayvanId")] AsiKaydi asiKaydi)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,AsiAdi,YapildigiTarih,SonrakiDozTarihi,Notlar,EvcilHayvanId")] AsiKaydi model)
         {
-            if (id != asiKaydi.Id) return NotFound();
+            if (id != model.Id) return NotFound();
 
-            var mevcut = await _context.AsiKayitlari
+            var kayit = await _context.AsiKayitlari
                 .Include(a => a.EvcilHayvan)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
-            if (mevcut == null) return NotFound();
+            if (kayit == null) return NotFound();
 
-            var userId = _userManager.GetUserId(User);
-            if (!YetkiliMi(mevcut.EvcilHayvan!.SahipId, userId)) return Forbid();
+            var kullaniciId = _userManager.GetUserId(User);
+            bool yoneticiVeyaVet = User.IsInRole("Admin") || User.IsInRole("Veteriner");
+
+            if (!yoneticiVeyaVet && kayit.EvcilHayvan!.SahipId != kullaniciId)
+                return Forbid();
+
+            var secilenHayvan = await _context.EvcilHayvanlar.FindAsync(model.EvcilHayvanId);
+            if (secilenHayvan == null || (!yoneticiVeyaVet && secilenHayvan.SahipId != kullaniciId))
+                return Forbid();
 
             if (ModelState.IsValid)
             {
-                mevcut.AsiAdi = asiKaydi.AsiAdi;
-                mevcut.YapildigiTarih = asiKaydi.YapildigiTarih;
-                mevcut.SonrakiDozTarihi = asiKaydi.SonrakiDozTarihi;
-                mevcut.Notlar = asiKaydi.Notlar;
-                mevcut.EvcilHayvanId = asiKaydi.EvcilHayvanId;
+                kayit.AsiAdi = model.AsiAdi;
+                kayit.YapildigiTarih = model.YapildigiTarih;
+                kayit.SonrakiDozTarihi = model.SonrakiDozTarihi;
+                kayit.Notlar = model.Notlar;
+                kayit.EvcilHayvanId = model.EvcilHayvanId;
 
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Aşı kaydı güncellendi.";
                 return RedirectToAction(nameof(Index));
             }
 
-            await HayvanListesiDoldurAsync(asiKaydi.EvcilHayvanId);
-            return View(asiKaydi);
+            await HayvanlariYukle(model.EvcilHayvanId);
+            return View(model);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
-            var asi = await _context.AsiKayitlari
+            var kayit = await _context.AsiKayitlari
                 .Include(a => a.EvcilHayvan)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
-            if (asi == null) return NotFound();
+            if (kayit == null) return NotFound();
 
-            var userId = _userManager.GetUserId(User);
-            if (!YetkiliMi(asi.EvcilHayvan!.SahipId, userId)) return Forbid();
+            var kullaniciId = _userManager.GetUserId(User);
+            if (kayit.EvcilHayvan!.SahipId != kullaniciId && !User.IsInRole("Admin") && !User.IsInRole("Veteriner"))
+                return Forbid();
 
-            _context.AsiKayitlari.Remove(asi);
+            _context.AsiKayitlari.Remove(kayit);
             await _context.SaveChangesAsync();
+            TempData["Mesaj"] = "Aşı kaydı silindi.";
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task HayvanListesiDoldurAsync(int? seciliId = null)
+        private async Task HayvanlariYukle(int? secili = null)
         {
-            var userId = _userManager.GetUserId(User);
-            var query = _context.EvcilHayvanlar.AsQueryable();
+            var kullaniciId = _userManager.GetUserId(User);
+            var hayvanlar = _context.EvcilHayvanlar.AsQueryable();
 
             if (!User.IsInRole("Admin") && !User.IsInRole("Veteriner"))
             {
-                query = query.Where(e => e.SahipId == userId);
+                hayvanlar = hayvanlar.Where(e => e.SahipId == kullaniciId);
             }
 
-            ViewData["EvcilHayvanId"] = new SelectList(await query.ToListAsync(), "Id", "Ad", seciliId);
+            ViewData["EvcilHayvanId"] = new SelectList(await hayvanlar.ToListAsync(), "Id", "Ad", secili);
         }
     }
 }

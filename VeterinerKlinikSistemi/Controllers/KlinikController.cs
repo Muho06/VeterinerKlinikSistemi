@@ -1,152 +1,113 @@
-
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using VeterinerKlinikSistemi.Models;
 using VeterinerKlinikSistemi.Data;
-using Microsoft.AspNetCore.Authorization;
+using VeterinerKlinikSistemi.Models;
 
-[Authorize(Roles = "Admin")]
-public class KlinikController : Controller
+namespace VeterinerKlinikSistemi.Controllers
 {
-    private readonly ApplicationDbContext _context;
-
-    public KlinikController(ApplicationDbContext context)
+    [Authorize(Roles = "Admin")]
+    public class KlinikController : Controller
     {
-        _context = context;
-    }
+        private readonly ApplicationDbContext _context;
 
-    // GET: KLINIKS
-    public async Task<IActionResult> Index()    
-    {
-        return View(await _context.Klinikler.ToListAsync());
-    }
-
-    // GET: KLINIKS/Details/5
-    public async Task<IActionResult> Details(int? id)
-    {
-        if (id == null)
+        public KlinikController(ApplicationDbContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        var klinik = await _context.Klinikler
-            .FirstOrDefaultAsync(m => m.Id == id);
-        if (klinik == null)
+        public async Task<IActionResult> Index()
         {
-            return NotFound();
+            var liste = await _context.Klinikler.OrderBy(k => k.Ad).ToListAsync();
+            return View(liste);
         }
 
-        return View(klinik);
-    }
-
-    // GET: KLINIKS/Create
-    public IActionResult Create()
-    {
-        return View();
-    }
-
-    // POST: KLINIKS/Create
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Id,Ad,Adres,Telefon,AcilisSaati,KapanisSaati,Hizmetler,Veterinerler")] Klinik klinik)
-    {
-        if (ModelState.IsValid)
+        public async Task<IActionResult> Details(int? id)
         {
-            _context.Add(klinik);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
-        }
-        return View(klinik);
-    }
+            if (id == null) return NotFound();
 
-    // GET: KLINIKS/Edit/5
-    public async Task<IActionResult> Edit(int? id)
-    {
-        if (id == null)
-        {
-            return NotFound();
+            var klinik = await _context.Klinikler.FindAsync(id);
+            if (klinik == null) return NotFound();
+
+            return View(klinik);
         }
 
-        var klinik = await _context.Klinikler.FindAsync(id);
-        if (klinik == null)
+        public IActionResult Create()
         {
-            return NotFound();
-        }
-        return View(klinik);
-    }
-
-    // POST: KLINIKS/Edit/5
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("Id,Ad,Adres,Telefon,AcilisSaati,KapanisSaati,Hizmetler,Veterinerler")] Klinik klinik)
-    {
-        if (id != klinik.Id)
-        {
-            return NotFound();
+            return View();
         }
 
-        if (ModelState.IsValid)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create([Bind("Ad,Adres,Telefon,AcilisSaati,KapanisSaati")] Klinik klinik)
         {
-            try
+            if (klinik.AcilisSaati >= klinik.KapanisSaati)
+                ModelState.AddModelError("KapanisSaati", "Kapanış saati açılış saatinden sonra olmalıdır.");
+
+            if (ModelState.IsValid)
+            {
+                _context.Klinikler.Add(klinik);
+                await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Klinik eklendi.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(klinik);
+        }
+
+        public async Task<IActionResult> Edit(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var klinik = await _context.Klinikler.FindAsync(id);
+            if (klinik == null) return NotFound();
+
+            return View(klinik);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Ad,Adres,Telefon,AcilisSaati,KapanisSaati")] Klinik klinik)
+        {
+            if (id != klinik.Id) return NotFound();
+
+            if (klinik.AcilisSaati >= klinik.KapanisSaati)
+                ModelState.AddModelError("KapanisSaati", "Kapanış saati açılış saatinden sonra olmalıdır.");
+
+            if (ModelState.IsValid)
             {
                 _context.Update(klinik);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Klinik güncellendi.";
+                return RedirectToAction(nameof(Index));
             }
-            catch (DbUpdateConcurrencyException)
+
+            return View(klinik);
+        }
+
+        public async Task<IActionResult> Delete(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var klinik = await _context.Klinikler.FindAsync(id);
+            if (klinik == null) return NotFound();
+
+            return View(klinik);
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            var klinik = await _context.Klinikler.FindAsync(id);
+            if (klinik != null)
             {
-                if (!KlinikExists(klinik.Id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
+                _context.Klinikler.Remove(klinik);
+                await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Klinik silindi.";
             }
+
             return RedirectToAction(nameof(Index));
         }
-        return View(klinik);
-    }
-
-    // GET: KLINIKS/Delete/5
-    public async Task<IActionResult> Delete(int? id)
-    {
-        if (id == null)
-        {
-            return NotFound();
-        }
-
-        var klinik = await _context.Klinikler
-            .FirstOrDefaultAsync(m => m.Id == id);
-        if (klinik == null)
-        {
-            return NotFound();
-        }
-
-        return View(klinik);
-    }
-
-    // POST: KLINIKS/Delete/5
-    [HttpPost, ActionName("Delete")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int? id)
-    {
-        var klinik = await _context.Klinikler.FindAsync(id);
-        if (klinik != null)
-        {
-            _context.Klinikler.Remove(klinik);
-        }
-
-        await _context.SaveChangesAsync();
-        return RedirectToAction(nameof(Index));
-    }
-
-    private bool KlinikExists(int? id)
-    {
-        return _context.Klinikler.Any(e => e.Id == id);
     }
 }

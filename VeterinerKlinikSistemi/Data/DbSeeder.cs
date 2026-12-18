@@ -12,47 +12,72 @@ namespace VeterinerKlinikSistemi.Data
             var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
 
             string[] roller = { "Admin", "Veteriner", "Uye" };
-
             foreach (var rol in roller)
             {
                 if (!await roleManager.RoleExistsAsync(rol))
-                {
                     await roleManager.CreateAsync(new IdentityRole(rol));
-                }
             }
 
-            string adminEmail = "muhammed.ipek1@ogr.sakarya.edu.tr";
-            var adminUser = await userManager.FindByEmailAsync(adminEmail);
-
-            if (adminUser == null)
+            string adminMail = "b241210024@sakarya.edu.tr";
+            if (await userManager.FindByEmailAsync(adminMail) == null)
             {
-                adminUser = new ApplicationUser
+                var admin = new ApplicationUser
                 {
-                    UserName = adminEmail,
-                    Email = adminEmail,
+                    UserName = adminMail,
+                    Email = adminMail,
                     AdSoyad = "Muhammed İpek",
                     EmailConfirmed = true
                 };
 
-                var result = await userManager.CreateAsync(adminUser, "sau");
-                if (result.Succeeded)
-                {
-                    await userManager.AddToRoleAsync(adminUser, "Admin");
-                }
+                var sonuc = await userManager.CreateAsync(admin, "sau");
+                if (sonuc.Succeeded)
+                    await userManager.AddToRoleAsync(admin, "Admin");
             }
 
-            if (!context.Klinikler.Any())
+            var klinik = context.Klinikler.FirstOrDefault();
+            if (klinik == null)
             {
-                var klinik = new Klinik
+                klinik = new Klinik
                 {
                     Ad = "Sakarya Merkez Veteriner Kliniği",
                     Adres = "Serdivan, Sakarya",
-                    Telefon = "05312913194",
+                    Telefon = "0264 295 00 00",
                     AcilisSaati = new TimeSpan(9, 0, 0),
                     KapanisSaati = new TimeSpan(18, 0, 0)
                 };
 
                 context.Klinikler.Add(klinik);
+                await context.SaveChangesAsync();
+            }
+
+            string vetMail = "veteriner@sakarya.edu.tr";
+            var vetHesap = await userManager.FindByEmailAsync(vetMail);
+            if (vetHesap == null)
+            {
+                vetHesap = new ApplicationUser
+                {
+                    UserName = vetMail,
+                    Email = vetMail,
+                    AdSoyad = "Şahakan Gültekin",
+                    EmailConfirmed = true
+                };
+
+                var sonuc = await userManager.CreateAsync(vetHesap, "sau");
+                if (sonuc.Succeeded)
+                    await userManager.AddToRoleAsync(vetHesap, "Veteriner");
+            }
+
+            if (!context.Veterinerler.Any() && vetHesap != null)
+            {
+                context.Veterinerler.Add(new Veteriner
+                {
+                    AdSoyad = "Şahakan Gültekin",
+                    UzmanlikAlani = "Küçük Hayvan, Dahiliye",
+                    Biyografi = "Küçük hayvan ve dahiliye uzmanı.",
+                    KlinikId = klinik.Id,
+                    UserId = vetHesap.Id
+                });
+
                 await context.SaveChangesAsync();
             }
         }

@@ -3,42 +3,62 @@
     ViewData["Title"] = "Veteriner Hekimler";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Veteriner Hekimler</h2>
-    <a asp-action="Create" class="btn btn-primary">Yeni Hekim Ekle</a>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Veteriner Hekimler</h2>
+    <a asp-action="Create" class="btn btn-accent px-3">Yeni Hekim Ekle</a>
 </div>
 
-<table class="table table-striped table-bordered align-middle">
-    <thead class="table-dark">
-        <tr>
-            <th>Ad Soyad</th>
-            <th>Uzmanlık Alanı</th>
-            <th>Klinik</th>
-            <th>Verdiği Hizmetler</th>
-            <th style="width: 240px;">İşlemler</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td>@item.AdSoyad</td>
-                <td>@item.UzmanlikAlani</td>
-                <td>@item.Klinik?.Ad</td>
-                <td>
-                    @foreach (var vh in item.VeterinerHizmetler)
+<div class="panel-kutu">
+    @if (!Model.Any())
+    {
+        <p class="text-muted mb-0">Henüz kayıtlı bir veteriner hekim bulunmuyor.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Ad Soyad</th>
+                        <th>Uzmanlık Alanı</th>
+                        <th>Klinik</th>
+                        <th>Verdiği Hizmetler</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
                     {
-                        <span class="badge bg-info text-dark me-1">@vh.Hizmet?.Ad</span>
+                        <tr>
+                            <td class="fw-semibold">@item.AdSoyad</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.UzmanlikAlani) ? "-" : item.UzmanlikAlani)</td>
+                            <td>@(item.Klinik?.Ad ?? "-")</td>
+                            <td>
+                                @if (item.VeterinerHizmetler == null || !item.VeterinerHizmetler.Any())
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                                else
+                                {
+                                    foreach (var vh in item.VeterinerHizmetler)
+                                    {
+                                        <span class="badge me-1" style="background-color: #eef2ef; color: #1e3a2f; border: 1px solid #d4dfd9;">
+                                            @vh.Hizmet?.Ad
+                                        </span>
+                                    }
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-success">Hizmet & Saatler</a>
+                                <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu hekimi silmek istediğinize emin misiniz?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </td>
+                        </tr>
                     }
-                </td>
-                <td>
-                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-success">Hizmet & Saatler</a>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-warning">Düzenle</a>
-                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu hekimi silmek istediğinize emin misiniz?');">
-                        <button type="submit" class="btn btn-sm btn-danger">Sil</button>
-                    </form>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

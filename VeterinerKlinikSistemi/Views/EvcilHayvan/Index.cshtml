@@ -1,39 +1,58 @@
 ﻿@model IEnumerable<VeterinerKlinikSistemi.Models.EvcilHayvan>
 @{
-    ViewData["Title"] = "Evcil Hayvanlarım";
+    ViewData["Title"] = "Evcil Hayvanlar";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Evcil Hayvanlar</h2>
-    <a asp-action="Create" class="btn btn-primary">Yeni Evcil Hayvan Ekle</a>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Evcil Hayvanlar</h2>
+    <a asp-action="Create" class="btn btn-accent px-3">Yeni Evcil Hayvan Ekle</a>
 </div>
 
-<div class="row g-3">
-    @foreach (var item in Model)
-    {
-        <div class="col-md-4">
-            <div class="card h-100 shadow-sm">
-                @if (!string.IsNullOrEmpty(item.FotografUrl))
-                {
-                    <img src="@item.FotografUrl" class="card-img-top" style="height: 200px; object-fit: cover;" alt="@item.Ad" />
-                }
-                <div class="card-body">
-                    <h5 class="card-title">@item.Ad</h5>
-                    <p class="card-text mb-1"><strong>Tür / Irk:</strong> @item.Tur - @item.Irk</p>
-                    <p class="card-text mb-1"><strong>Doğum Tarihi:</strong> @item.DogumTarihi.ToShortDateString()</p>
-                    <p class="card-text mb-1"><strong>Kilo:</strong> @item.Kilo kg</p>
-                    <p class="card-text text-muted small">Aşı Sayısı: @item.AsiKayitlari.Count</p>
-                </div>
-                <div class="card-footer bg-white d-flex justify-content-between">
-                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-info text-white">Detay & Aşılar</a>
-                    <div>
-                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-warning">Düzenle</a>
-                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Silmek istediğinize emin misiniz?');">
-                            <button type="submit" class="btn btn-sm btn-danger">Sil</button>
-                        </form>
+@if (!Model.Any())
+{
+    <div class="panel-kutu">
+        <p class="text-muted mb-0">Henüz kayıtlı bir evcil hayvan bulunmuyor.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model)
+        {
+            <div class="col-md-4">
+                <div class="panel-kutu h-100 p-0 d-flex flex-column overflow-hidden">
+                    @if (!string.IsNullOrEmpty(item.FotografUrl))
+                    {
+                        <img src="@item.FotografUrl" style="height: 200px; width: 100%; object-fit: cover; border-bottom: 1px solid #e2dfd5;" alt="@item.Ad" />
+                    }
+                    <div class="p-3 flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="fw-bold mb-0">@item.Ad</h5>
+                            <span class="badge" style="background-color: #eef2ef; color: #1e3a2f; border: 1px solid #d4dfd9;">
+                                @(item.AsiKayitlari?.Count ?? 0) Aşı
+                            </span>
+                        </div>
+                        <div class="small text-muted mb-1">
+                            <strong class="text-dark">Tür / Irk:</strong> @item.Tur - @item.Irk
+                        </div>
+                        <div class="small text-muted mb-1">
+                            <strong class="text-dark">Doğum Tarihi:</strong> @item.DogumTarihi.ToString("dd.MM.yyyy")
+                        </div>
+                        <div class="small text-muted">
+                            <strong class="text-dark">Kilo:</strong> @item.Kilo kg
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 d-flex justify-content-between align-items-center" style="border-top: 1px solid #e2dfd5; background-color: #faf9f6;">
+                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Detay & Aşılar</a>
+                        <div class="d-flex gap-1">
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu kaydı silmek istediğinize emin misiniz?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-    }
-</div>
+        }
+    </div>
+}

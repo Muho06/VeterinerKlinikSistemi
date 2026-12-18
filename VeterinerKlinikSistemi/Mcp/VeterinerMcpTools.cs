@@ -29,27 +29,24 @@ namespace VeterinerKlinikSistemi.Mcp
             _httpContextAccessor = httpContextAccessor;
         }
 
-        private async Task<(ApplicationUser? user, bool yetkiliMi)> KullaniciyiBulAsync()
+        private async Task<ApplicationUser?> AktifKullaniciGetir()
         {
-            var httpContext = _httpContextAccessor.HttpContext;
-            if (httpContext == null) return (null, false);
+            var http = _httpContextAccessor.HttpContext;
+            if (http == null) return null;
 
-            ApplicationUser? user = null;
+            if (http.User.Identity != null && http.User.Identity.IsAuthenticated)
+                return await _userManager.GetUserAsync(http.User);
 
-            if (httpContext.User.Identity?.IsAuthenticated == true)
-            {
-                user = await _userManager.GetUserAsync(httpContext.User);
-            }
-            else if (httpContext.Request.Headers.TryGetValue("X-User-Email", out var emailHeader))
-            {
-                user = await _userManager.FindByEmailAsync(emailHeader.ToString());
-            }
+            if (http.Request.Headers.TryGetValue("X-User-Email", out var email))
+                return await _userManager.FindByEmailAsync(email.ToString());
 
-            if (user == null) return (null, false);
+            return null;
+        }
 
-            var roller = await _userManager.GetRolesAsync(user);
-            bool yetkili = roller.Contains("Admin") || roller.Contains("Veteriner");
-            return (user, yetkili);
+        private async Task<bool> YoneticiVeyaVetMi(ApplicationUser kullanici)
+        {
+            return await _userManager.IsInRoleAsync(kullanici, "Admin")
+                || await _userManager.IsInRoleAsync(kullanici, "Veteriner");
         }
 
         [McpServerTool(Name = "uygun_saatler")]
@@ -67,8 +64,8 @@ namespace VeterinerKlinikSistemi.Mcp
         [Description("Belirtilen evcil hayvanın geçmiş ve yaklaşan aşı kayıtlarını getirir.")]
         public async Task<string> AsiTakvimi(int hayvanId)
         {
-            var (user, yetkiliMi) = await KullaniciyiBulAsync();
-            if (user == null)
+            var kullanici = await AktifKullaniciGetir();
+            if (kullanici == null)
                 return JsonSerializer.Serialize(new { hata = "Yetkisiz erişim." });
 
             var hayvan = await _context.EvcilHayvanlar
@@ -78,19 +75,22 @@ namespace VeterinerKlinikSistemi.Mcp
             if (hayvan == null)
                 return JsonSerializer.Serialize(new { hata = "Evcil hayvan bulunamadı." });
 
-            if (!yetkiliMi && hayvan.SahipId != user.Id)
+            bool yetkili = await YoneticiVeyaVetMi(kullanici);
+            if (!yetkili && hayvan.SahipId != kullanici.Id)
                 return JsonSerializer.Serialize(new { hata = "Yetkisiz erişim." });
 
             var sonuc = new
             {
                 Hayvan = hayvan.Ad,
-                Asilar = hayvan.AsiKayitlari.OrderByDescending(a => a.YapildigiTarih).Select(a => new
-                {
-                    a.AsiAdi,
-                    YapildigiTarih = a.YapildigiTarih.ToString("yyyy-MM-dd"),
-                    SonrakiDoz = a.SonrakiDozTarihi?.ToString("yyyy-MM-dd") ?? "-",
-                    a.Notlar
-                })
+                Asilar = hayvan.AsiKayitlari
+                    .OrderByDescending(a => a.YapildigiTarih)
+                    .Select(a => new
+                    {
+                        a.AsiAdi,
+                        YapildigiTarih = a.YapildigiTarih.ToString("yyyy-MM-dd"),
+                        SonrakiDoz = a.SonrakiDozTarihi?.ToString("yyyy-MM-dd") ?? "-",
+                        a.Notlar
+                    })
             };
 
             return JsonSerializer.Serialize(sonuc);
@@ -100,15 +100,16 @@ namespace VeterinerKlinikSistemi.Mcp
         [Description("Evcil hayvan için kontrol ederek yeni randevu oluşturur.")]
         public async Task<string> RandevuOlustur(int evcilHayvanId, int veterinerId, int hizmetId, string randevuTarihi)
         {
-            var (user, yetkiliMi) = await KullaniciyiBulAsync();
-            if (user == null)
+            var kullanici = await AktifKullaniciGetir();
+            if (kullanici == null)
                 return JsonSerializer.Serialize(new { hata = "Yetkisiz erişim." });
 
             if (!DateTime.TryParse(randevuTarihi, out var tarih))
                 return JsonSerializer.Serialize(new { hata = "Tarih formatı geçersiz. (2026-12-21 10:00)" });
 
+            bool yetkili = await YoneticiVeyaVetMi(kullanici);
             var sonuc = await _randevuService.RandevuOlusturAsync(
-                evcilHayvanId, veterinerId, hizmetId, tarih, user.Id, yetkiliMi);
+                evcilHayvanId, veterinerId, hizmetId, tarih, kullanici.Id, yetkili);
 
             return JsonSerializer.Serialize(new
             {

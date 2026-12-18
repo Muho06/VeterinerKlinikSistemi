@@ -1,26 +1,24 @@
 ﻿@using Microsoft.AspNetCore.Identity
+@using VeterinerKlinikSistemi.Models
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
-<ul class="navbar-nav">
 @if (SignInManager.IsSignedIn(User))
 {
-    <li class="nav-item">
-        <a  class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index" title="Manage">Hello @User.Identity?.Name!</a>
-    </li>
-    <li class="nav-item">
-        <form  class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-            <button  type="submit" class="nav-link btn btn-link text-dark">Logout</button>
-        </form>
-    </li>
+    <div class="mb-2" style="font-size: 0.82rem; color: #b7cbc0; word-break: break-all;">
+        <a asp-area="Identity" asp-page="/Account/Manage/Index" class="text-decoration-none" style="color: #eef2ef;">
+            @User.Identity?.Name
+        </a>
+    </div>
+    <form asp-area="Identity" asp-page="/Account/Logout"
+          asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
+        <button type="submit" class="btn btn-sm btn-outline-light w-100">Çıkış Yap</button>
+    </form>
 }
 else
 {
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Register</a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Login</a>
-    </li>
+    <div class="d-grid gap-2">
+        <a class="btn btn-sm btn-accent" asp-area="Identity" asp-page="/Account/Login">Giriş Yap</a>
+        <a class="btn btn-sm btn-outline-light" asp-area="Identity" asp-page="/Account/Register">Kayıt Ol</a>
+    </div>
 }
-</ul>

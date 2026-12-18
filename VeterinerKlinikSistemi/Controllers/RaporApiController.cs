@@ -17,10 +17,7 @@ namespace VeterinerKlinikSistemi.Controllers
         private readonly IRandevuService _randevuService;
         private readonly UserManager<ApplicationUser> _userManager;
 
-        public RaporApiController(
-            ApplicationDbContext context,
-            IRandevuService randevuService,
-            UserManager<ApplicationUser> userManager)
+        public RaporApiController(ApplicationDbContext context, IRandevuService randevuService, UserManager<ApplicationUser> userManager)
         {
             _context = context;
             _randevuService = randevuService;
@@ -30,18 +27,17 @@ namespace VeterinerKlinikSistemi.Controllers
         [HttpGet("veterinerler")]
         public async Task<ActionResult<List<VeterinerDto>>> VeterinerleriGetir([FromQuery] string? uzmanlik)
         {
-            var query = _context.Veterinerler
+            var sorgu = _context.Veterinerler
                 .Include(v => v.Klinik)
-                .Include(v => v.VeterinerHizmetler)
-                    .ThenInclude(vh => vh.Hizmet)
+                .Include(v => v.VeterinerHizmetler).ThenInclude(vh => vh.Hizmet)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(uzmanlik))
             {
-                query = query.Where(v => v.UzmanlikAlani.Contains(uzmanlik));
+                sorgu = sorgu.Where(v => v.UzmanlikAlani.Contains(uzmanlik));
             }
 
-            var liste = await query.Select(v => new VeterinerDto
+            var sonuc = await sorgu.Select(v => new VeterinerDto
             {
                 Id = v.Id,
                 AdSoyad = v.AdSoyad,
@@ -53,7 +49,7 @@ namespace VeterinerKlinikSistemi.Controllers
                     .ToList()
             }).ToListAsync();
 
-            return Ok(liste);
+            return Ok(sonuc);
         }
 
         [HttpGet("uygun-saatler")]
@@ -62,8 +58,8 @@ namespace VeterinerKlinikSistemi.Controllers
             if (hizmetId <= 0 || tarih == null)
                 return BadRequest(new { mesaj = "Geçerli bir hizmetId ve tarih giriniz." });
 
-            var hizmetVarMi = await _context.Hizmetler.AnyAsync(h => h.Id == hizmetId);
-            if (!hizmetVarMi)
+            var varMi = await _context.Hizmetler.AnyAsync(h => h.Id == hizmetId);
+            if (!varMi)
                 return NotFound(new { mesaj = "Hizmet bulunamadı." });
 
             var saatler = await _randevuService.UygunSaatleriGetirAsync(hizmetId, tarih.Value);
@@ -81,34 +77,28 @@ namespace VeterinerKlinikSistemi.Controllers
             if (hayvan == null)
                 return NotFound(new { mesaj = "Evcil hayvan bulunamadı." });
 
-            var userId = _userManager.GetUserId(User);
-            if (!User.IsInRole("Admin") && !User.IsInRole("Veteriner") && hayvan.SahipId != userId)
+            var kullaniciId = _userManager.GetUserId(User);
+            if (!User.IsInRole("Admin") && !User.IsInRole("Veteriner") && hayvan.SahipId != kullaniciId)
                 return Forbid();
 
-            var bugun = DateTime.Today;
+            var tumAsilar = hayvan.AsiKayitlari
+                .OrderByDescending(a => a.YapildigiTarih)
+                .Select(a => new AsiDetayDto
+                {
+                    AsiAdi = a.AsiAdi,
+                    YapildigiTarih = a.YapildigiTarih,
+                    SonrakiDozTarihi = a.SonrakiDozTarihi,
+                    Notlar = a.Notlar
+                }).ToList();
 
             var dto = new AsiGecmisiDto
             {
                 HayvanAdi = hayvan.Ad,
-                GecmisAsilar = hayvan.AsiKayitlari
-                    .OrderByDescending(a => a.YapildigiTarih)
-                    .Select(a => new AsiDetayDto
-                    {
-                        AsiAdi = a.AsiAdi,
-                        YapildigiTarih = a.YapildigiTarih,
-                        SonrakiDozTarihi = a.SonrakiDozTarihi,
-                        Notlar = a.Notlar
-                    }).ToList(),
-                YaklasanAsilar = hayvan.AsiKayitlari
-                    .Where(a => a.SonrakiDozTarihi.HasValue && a.SonrakiDozTarihi.Value >= bugun)
+                GecmisAsilar = tumAsilar,
+                YaklasanAsilar = tumAsilar
+                    .Where(a => a.SonrakiDozTarihi.HasValue && a.SonrakiDozTarihi.Value >= DateTime.Today)
                     .OrderBy(a => a.SonrakiDozTarihi)
-                    .Select(a => new AsiDetayDto
-                    {
-                        AsiAdi = a.AsiAdi,
-                        YapildigiTarih = a.YapildigiTarih,
-                        SonrakiDozTarihi = a.SonrakiDozTarihi,
-                        Notlar = a.Notlar
-                    }).ToList()
+                    .ToList()
             };
 
             return Ok(dto);

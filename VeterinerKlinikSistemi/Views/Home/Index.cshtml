@@ -1,8 +1,96 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Genel Bakış";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Genel Bakış</h2>
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <a asp-controller="Randevu" asp-action="Create" class="btn btn-accent px-3">Yeni Randevu Al</a>
+    }
 </div>
+
+@if (User.Identity != null && User.Identity.IsAuthenticated)
+{
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                <h5 class="fw-bold mb-3">Evcil Hayvanlar</h5>
+                <div class="d-flex gap-2">
+                    <a asp-controller="EvcilHayvan" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                    <a asp-controller="EvcilHayvan" asp-action="Create" class="btn btn-sm btn-outline-secondary">Yeni Ekle</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                <h5 class="fw-bold mb-3">Randevular</h5>
+                <div class="d-flex gap-2">
+                    <a asp-controller="Randevu" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                    <a asp-controller="Randevu" asp-action="Create" class="btn btn-sm btn-outline-secondary">Randevu Al</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                <h5 class="fw-bold mb-3">Aşı Kayıtları</h5>
+                <div class="d-flex gap-2">
+                    <a asp-controller="AsiKaydi" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                    @if (User.IsInRole("Admin") || User.IsInRole("Veteriner"))
+                    {
+                        <a asp-controller="AsiKaydi" asp-action="Create" class="btn btn-sm btn-outline-secondary">Yeni Kayıt</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (User.IsInRole("Admin"))
+    {
+        <h5 class="fw-bold mt-4 mb-3">Yönetim</h5>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                    <h6 class="fw-bold mb-3">Klinikler</h6>
+                    <div class="d-flex gap-2">
+                        <a asp-controller="Klinik" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                        <a asp-controller="Klinik" asp-action="Create" class="btn btn-sm btn-outline-secondary">Yeni Ekle</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                    <h6 class="fw-bold mb-3">Hizmetler</h6>
+                    <div class="d-flex gap-2">
+                        <a asp-controller="Hizmet" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                        <a asp-controller="Hizmet" asp-action="Create" class="btn btn-sm btn-outline-secondary">Yeni Ekle</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="panel-kutu h-100 d-flex flex-column justify-content-between">
+                    <h6 class="fw-bold mb-3">Veteriner Hekimler</h6>
+                    <div class="d-flex gap-2">
+                        <a asp-controller="Veteriner" asp-action="Index" class="btn btn-sm btn-outline-primary">Listele</a>
+                        <a asp-controller="Veteriner" asp-action="Create" class="btn btn-sm btn-outline-secondary">Yeni Ekle</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="panel-kutu">
+        <h4 class="fw-bold mb-3">Veteriner Klinik Sistemi</h4>
+        <p class="text-muted mb-4">Devam etmek için hesabınızla giriş yapın veya yeni hesap oluşturun.</p>
+        <div class="d-flex gap-2">
+            <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-primary px-4">Giriş Yap</a>
+            <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-accent px-4">Kayıt Ol</a>
+        </div>
+    </div>
+}

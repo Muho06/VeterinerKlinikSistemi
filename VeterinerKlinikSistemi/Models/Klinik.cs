@@ -9,6 +9,8 @@ namespace VeterinerKlinikSistemi.Models
         [Required(ErrorMessage = "Klinik adı zorunludur.")]
         [StringLength(150)]
         [Display(Name = "Klinik Adı")]
+
+
         public string Ad { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Adres bilgisi zorunludur.")]

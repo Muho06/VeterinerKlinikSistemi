@@ -4,84 +4,145 @@
     ViewData["Title"] = "Randevular";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Randevular</h2>
-    <a asp-action="Create" class="btn btn-primary">Yeni Randevu Al</a>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Randevular</h2>
+    <a asp-action="Create" class="btn btn-accent px-3">Yeni Randevu Al</a>
 </div>
 
-@if (TempData["Mesaj"] != null)
-{
-    <div class="alert alert-success">@TempData["Mesaj"]</div>
-}
+<div class="panel-kutu">
+    @if (!Model.Any())
+    {
+        <p class="text-muted mb-0">Henüz kayıtlı bir randevu bulunmuyor.</p>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="btn-group btn-group-sm" role="group" id="durumFiltre">
+                <button type="button" class="btn btn-primary active" data-filtre="Tumu">Tümü</button>
+                <button type="button" class="btn btn-outline-secondary" data-filtre="Bekliyor">Bekleyenler</button>
+                <button type="button" class="btn btn-outline-secondary" data-filtre="Onaylandi">Onaylananlar</button>
+                <button type="button" class="btn btn-outline-secondary" data-filtre="Tamamlandi">Tamamlananlar</button>
+            </div>
+            <input type="text" id="randevuAra" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Hayvan, hekim veya hizmet ara..." />
+        </div>
 
-<table class="table table-bordered table-striped align-middle">
-    <thead class="table-dark">
-        <tr>
-            <th>Tarih / Saat</th>
-            <th>Evcil Hayvan</th>
-            <th>Veteriner</th>
-            <th>Hizmet</th>
-            <th>Süre / Ücret</th>
-            <th>Durum</th>
-            <th>Muayene Notu</th>
-            <th>İşlemler</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td>@item.RandevuTarihi.ToString("dd.MM.yyyy HH:mm")</td>
-                <td>@item.EvcilHayvan?.Ad</td>
-                <td>@item.Veteriner?.AdSoyad</td>
-                <td>@item.Hizmet?.Ad</td>
-                <td>@item.SureDakika dk / @item.Ucret TL</td>
-                <td>
-                    @switch (item.Durum)
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="randevuTablo">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Tarih / Saat</th>
+                        <th>Evcil Hayvan</th>
+                        <th>Veteriner</th>
+                        <th>Hizmet</th>
+                        <th>Süre / Ücret</th>
+                        <th>Durum</th>
+                        <th>Muayene Notu</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
                     {
-                        case RandevuDurumu.Bekliyor:
-                            <span class="badge bg-warning text-dark">Bekliyor</span>
-                            break;
-                        case RandevuDurumu.Onaylandi:
-                            <span class="badge bg-success">Onaylandı</span>
-                            break;
-                        case RandevuDurumu.Reddedildi:
-                            <span class="badge bg-danger">Reddedildi</span>
-                            break;
-                        case RandevuDurumu.Tamamlandi:
-                            <span class="badge bg-primary">Tamamlandı</span>
-                            break;
-                        default:
-                            <span class="badge bg-secondary">İptal</span>
-                            break;
+                        <tr data-durum="@item.Durum">
+                            <td class="text-nowrap fw-semibold">@item.RandevuTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>@(item.EvcilHayvan?.Ad ?? "-")</td>
+                            <td>@(item.Veteriner?.AdSoyad ?? "-")</td>
+                            <td>@(item.Hizmet?.Ad ?? "-")</td>
+                            <td class="text-nowrap">@item.SureDakika dk / @item.Ucret.ToString("N2") TL</td>
+                            <td>
+                                @switch (item.Durum)
+                                {
+                                    case RandevuDurumu.Bekliyor:
+                                        <span class="badge bg-warning text-dark">Bekliyor</span>
+                                        break;
+                                    case RandevuDurumu.Onaylandi:
+                                        <span class="badge bg-success">Onaylandı</span>
+                                        break;
+                                    case RandevuDurumu.Reddedildi:
+                                        <span class="badge bg-danger">Reddedildi</span>
+                                        break;
+                                    case RandevuDurumu.Tamamlandi:
+                                        <span class="badge bg-primary">Tamamlandı</span>
+                                        break;
+                                    default:
+                                        <span class="badge bg-secondary">İptal</span>
+                                        break;
+                                }
+                            </td>
+                            <td class="text-muted">@(string.IsNullOrEmpty(item.MuayeneNotu) ? "-" : item.MuayeneNotu)</td>
+                            <td class="text-end text-nowrap">
+                                @if (User.IsInRole("Admin") || User.IsInRole("Veteriner"))
+                                {
+                                    @if (item.Durum == RandevuDurumu.Bekliyor)
+                                    {
+                                        <form asp-action="Onayla" asp-route-id="@item.Id" method="post" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Onayla</button>
+                                        </form>
+                                        <form asp-action="Reddet" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu randevuyu reddetmek istediğinize emin misiniz?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Reddet</button>
+                                        </form>
+                                    }
+                                    @if (item.Durum == RandevuDurumu.Onaylandi || item.Durum == RandevuDurumu.Tamamlandi)
+                                    {
+                                        <a asp-action="MuayeneNotu" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Not Gir</a>
+                                    }
+                                }
+                                @if (item.Durum == RandevuDurumu.Bekliyor)
+                                {
+                                    <form asp-action="IptalEt" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Randevuyu iptal etmek istediğinize emin misiniz?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">İptal</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
                     }
-                </td>
-                <td>@(string.IsNullOrEmpty(item.MuayeneNotu) ? "-" : item.MuayeneNotu)</td>
-                <td>
-                    @if (User.IsInRole("Admin") || User.IsInRole("Veteriner"))
-                    {
-                        @if (item.Durum == RandevuDurumu.Bekliyor)
-                        {
-                            <form asp-action="Onayla" asp-route-id="@item.Id" method="post" class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-success">Onayla</button>
-                            </form>
-                            <form asp-action="Reddet" asp-route-id="@item.Id" method="post" class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-danger">Reddet</button>
-                            </form>
-                        }
-                        @if (item.Durum == RandevuDurumu.Onaylandi || item.Durum == RandevuDurumu.Tamamlandi)
-                        {
-                            <a asp-action="MuayeneNotu" asp-route-id="@item.Id" class="btn btn-sm btn-info text-white">Not Gir</a>
-                        }
-                    }
-                    @if (item.Durum == RandevuDurumu.Bekliyor)
-                    {
-                        <form asp-action="IptalEt" asp-route-id="@item.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">İptal</button>
-                        </form>
-                    }
-                </td>
-            </tr>
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        var seciliDurum = "Tumu";
+
+        function tabloyuFiltrele() {
+            var arama = document.getElementById("randevuAra");
+            if (!(arama instanceof HTMLInputElement)) return;
+
+            var aranan = arama.value.toLowerCase().trim();
+            var satirlar = document.querySelectorAll("#randevuTablo tbody tr");
+
+            satirlar.forEach(function (satir) {
+                var durum = satir.getAttribute("data-durum");
+                var metin = (satir.textContent || "").toLowerCase();
+
+                var durumUygun = (seciliDurum === "Tumu" || durum === seciliDurum);
+                var metinUygun = (aranan === "" || metin.indexOf(aranan) !== -1);
+
+                satir.classList.toggle("d-none", !(durumUygun && metinUygun));
+            });
         }
-    </tbody>
-</table>
+
+        var butonlar = document.querySelectorAll("#durumFiltre button");
+        butonlar.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                butonlar.forEach(function (b) {
+                    b.classList.remove("btn-primary", "active");
+                    b.classList.add("btn-outline-secondary");
+                });
+
+                btn.classList.remove("btn-outline-secondary");
+                btn.classList.add("btn-primary", "active");
+
+                seciliDurum = btn.getAttribute("data-filtre") || "Tumu";
+                tabloyuFiltrele();
+            });
+        });
+
+        var aramaKutusu = document.getElementById("randevuAra");
+        if (aramaKutusu) {
+            aramaKutusu.addEventListener("keyup", tabloyuFiltrele);
+        }
+    </script>
+}

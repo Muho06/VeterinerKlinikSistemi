@@ -1,73 +1,75 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@{
+    var aktifController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+}
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - VeterinerKlinikSistemi</title>
-    <script type="importmap"></script>
+    <title>@ViewData["Title"] - Veteriner Klinik</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/VeterinerKlinikSistemi.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">VeterinerKlinikSistemi</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        @if (User.Identity != null && User.Identity.IsAuthenticated)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="EvcilHayvan" asp-action="Index">Evcil Hayvanlarım</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Randevu" asp-action="Index">Randevular</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
-                            </li>
-                        }
-                        @if (User.IsInRole("Admin"))
-                        {
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-dark fw-semibold" href="#" role="button" data-bs-toggle="dropdown">
-                                    Yönetim Paneli
-                                </a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Klinik" asp-action="Index">Klinikler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Hizmet" asp-action="Index">Hizmetler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Veteriner" asp-action="Index">Veteriner Hekimler</a></li>
-                                </ul>
-                            </li>
-                        }
-                    </ul>
-                    <partial name="_LoginPartial" />
-                </div>
+    <div class="app-wrapper">
+        <aside class="sidebar">
+            <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
+                Veteriner Klinik
+                <small>Yönetim ve Randevu Paneli</small>
+            </a>
+
+            <nav class="nav flex-column">
+                <a class="nav-link @(aktifController == "Home" ? "active" : "")"
+                   asp-controller="Home" asp-action="Index">Genel Bakış</a>
+
+                @if (User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    <div class="sidebar-section">Klinik İşlemleri</div>
+                    <a class="nav-link @(aktifController == "EvcilHayvan" ? "active" : "")"
+                       asp-controller="EvcilHayvan" asp-action="Index">Evcil Hayvanlar</a>
+                    <a class="nav-link @(aktifController == "Randevu" ? "active" : "")"
+                       asp-controller="Randevu" asp-action="Index">Randevular</a>
+                    <a class="nav-link @(aktifController == "AsiKaydi" ? "active" : "")"
+                       asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
+                }
+
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="sidebar-section">Yönetim</div>
+                    <a class="nav-link @(aktifController == "Klinik" ? "active" : "")"
+                       asp-controller="Klinik" asp-action="Index">Klinikler</a>
+                    <a class="nav-link @(aktifController == "Hizmet" ? "active" : "")"
+                       asp-controller="Hizmet" asp-action="Index">Hizmetler</a>
+                    <a class="nav-link @(aktifController == "Veteriner" ? "active" : "")"
+                       asp-controller="Veteriner" asp-action="Index">Veteriner Hekimler</a>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <partial name="_LoginPartial" />
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+        </aside>
+
+        <main class="main-content">
+            @if (TempData["Mesaj"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @TempData["Mesaj"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["Hata"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @TempData["Hata"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - VeterinerKlinikSistemi - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-        </div>
-    </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

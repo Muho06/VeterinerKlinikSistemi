@@ -19,13 +19,12 @@ namespace VeterinerKlinikSistemi.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var veterinerler = await _context.Veterinerler
+            var liste = await _context.Veterinerler
                 .Include(v => v.Klinik)
-                .Include(v => v.VeterinerHizmetler)
-                    .ThenInclude(vh => vh.Hizmet)
+                .Include(v => v.VeterinerHizmetler).ThenInclude(vh => vh.Hizmet)
                 .ToListAsync();
 
-            return View(veterinerler);
+            return View(liste);
         }
 
         public async Task<IActionResult> Details(int? id)
@@ -34,8 +33,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
             var veteriner = await _context.Veterinerler
                 .Include(v => v.Klinik)
-                .Include(v => v.VeterinerHizmetler)
-                    .ThenInclude(vh => vh.Hizmet)
+                .Include(v => v.VeterinerHizmetler).ThenInclude(vh => vh.Hizmet)
                 .Include(v => v.Musaitlikler)
                 .FirstOrDefaultAsync(v => v.Id == id);
 
@@ -60,10 +58,12 @@ namespace VeterinerKlinikSistemi.Controllers
         {
             if (ModelState.IsValid)
             {
-                _context.Add(veteriner);
+                _context.Veterinerler.Add(veteriner);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Veteriner hekim eklendi.";
                 return RedirectToAction(nameof(Index));
             }
+
             ViewData["KlinikId"] = new SelectList(_context.Klinikler, "Id", "Ad", veteriner.KlinikId);
             return View(veteriner);
         }
@@ -81,16 +81,25 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,AdSoyad,UzmanlikAlani,Biyografi,KlinikId,UserId")] Veteriner veteriner)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,AdSoyad,UzmanlikAlani,Biyografi,KlinikId")] Veteriner veteriner)
         {
             if (id != veteriner.Id) return NotFound();
 
+            var kayit = await _context.Veterinerler.FindAsync(id);
+            if (kayit == null) return NotFound();
+
             if (ModelState.IsValid)
             {
-                _context.Update(veteriner);
+                kayit.AdSoyad = veteriner.AdSoyad;
+                kayit.UzmanlikAlani = veteriner.UzmanlikAlani;
+                kayit.Biyografi = veteriner.Biyografi;
+                kayit.KlinikId = veteriner.KlinikId;
+
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Veteriner hekim güncellendi.";
                 return RedirectToAction(nameof(Index));
             }
+
             ViewData["KlinikId"] = new SelectList(_context.Klinikler, "Id", "Ad", veteriner.KlinikId);
             return View(veteriner);
         }
@@ -104,7 +113,9 @@ namespace VeterinerKlinikSistemi.Controllers
             {
                 _context.Veterinerler.Remove(veteriner);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Veteriner hekim silindi.";
             }
+
             return RedirectToAction(nameof(Index));
         }
 
@@ -112,10 +123,10 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> HizmetEkle(int veterinerId, int hizmetId)
         {
-            var mevcut = await _context.VeterinerHizmetler
+            bool zatenVar = await _context.VeterinerHizmetler
                 .AnyAsync(vh => vh.VeterinerId == veterinerId && vh.HizmetId == hizmetId);
 
-            if (!mevcut)
+            if (!zatenVar)
             {
                 _context.VeterinerHizmetler.Add(new VeterinerHizmet
                 {
@@ -123,7 +134,9 @@ namespace VeterinerKlinikSistemi.Controllers
                     HizmetId = hizmetId
                 });
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Hizmet hekime atandı.";
             }
+
             return RedirectToAction(nameof(Details), new { id = veterinerId });
         }
 
@@ -138,7 +151,9 @@ namespace VeterinerKlinikSistemi.Controllers
             {
                 _context.VeterinerHizmetler.Remove(kayit);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Hizmet hekimden kaldırıldı.";
             }
+
             return RedirectToAction(nameof(Details), new { id = veterinerId });
         }
 
@@ -146,17 +161,22 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MusaitlikEkle(int veterinerId, DayOfWeek gun, TimeSpan baslangicSaati, TimeSpan bitisSaati)
         {
-            if (baslangicSaati < bitisSaati)
+            if (baslangicSaati >= bitisSaati)
             {
-                _context.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
-                {
-                    VeterinerId = veterinerId,
-                    Gun = gun,
-                    BaslangicSaati = baslangicSaati,
-                    BitisSaati = bitisSaati
-                });
-                await _context.SaveChangesAsync();
+                TempData["Hata"] = "Bitiş saati başlangıç saatinden sonra olmalıdır.";
+                return RedirectToAction(nameof(Details), new { id = veterinerId });
             }
+
+            _context.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
+            {
+                VeterinerId = veterinerId,
+                Gun = gun,
+                BaslangicSaati = baslangicSaati,
+                BitisSaati = bitisSaati
+            });
+            await _context.SaveChangesAsync();
+            TempData["Mesaj"] = "Müsaitlik saati eklendi.";
+
             return RedirectToAction(nameof(Details), new { id = veterinerId });
         }
 
@@ -169,7 +189,9 @@ namespace VeterinerKlinikSistemi.Controllers
             {
                 _context.VeterinerMusaitlikler.Remove(musaitlik);
                 await _context.SaveChangesAsync();
+                TempData["Mesaj"] = "Müsaitlik saati silindi.";
             }
+
             return RedirectToAction(nameof(Details), new { id = veterinerId });
         }
     }

@@ -15,11 +15,9 @@ namespace VeterinerKlinikSistemi.Services
 
         public async Task<List<UygunSaatDto>> UygunSaatleriGetirAsync(int hizmetId, DateTime tarih)
         {
-            var sonuc = new List<UygunSaatDto>();
+            var saatler = new List<UygunSaatDto>();
             var hizmet = await _context.Hizmetler.FindAsync(hizmetId);
-            if (hizmet == null) return sonuc;
-
-            var gun = tarih.DayOfWeek;
+            if (hizmet == null) return saatler;
 
             var veterinerler = await _context.Veterinerler
                 .Include(v => v.Musaitlikler)
@@ -27,48 +25,41 @@ namespace VeterinerKlinikSistemi.Services
                 .Where(v => v.VeterinerHizmetler.Any(vh => vh.HizmetId == hizmetId))
                 .ToListAsync();
 
+            var sure = TimeSpan.FromMinutes(hizmet.SureDakika);
+
             foreach (var vet in veterinerler)
             {
-                var gunlukMusaitlikler = vet.Musaitlikler.Where(m => m.Gun == gun).ToList();
-                var gunlukRandevular = vet.Randevular
-                    .Where(r => r.RandevuTarihi.Date == tarih.Date &&
-                                r.Durum != RandevuDurumu.Reddedildi &&
-                                r.Durum != RandevuDurumu.IptalEdildi)
+                var musaitlikler = vet.Musaitlikler.Where(m => m.Gun == tarih.DayOfWeek).ToList();
+                var aktifRandevular = vet.Randevular
+                    .Where(r => r.RandevuTarihi.Date == tarih.Date
+                             && r.Durum != RandevuDurumu.Reddedildi
+                             && r.Durum != RandevuDurumu.IptalEdildi)
                     .ToList();
 
-                foreach (var m in gunlukMusaitlikler)
+                foreach (var m in musaitlikler)
                 {
-                    var simdiki = m.BaslangicSaati;
-                    var hizmetSuresi = TimeSpan.FromMinutes(hizmet.SureDakika);
-
-                    while (simdiki + hizmetSuresi <= m.BitisSaati)
+                    var saat = m.BaslangicSaati;
+                    while (saat + sure <= m.BitisSaati)
                     {
-                        var baslangic = tarih.Date + simdiki;
+                        var baslangic = tarih.Date + saat;
                         var bitis = baslangic.AddMinutes(hizmet.SureDakika);
 
-                        bool cakisiyor = gunlukRandevular.Any(r =>
+                        if (baslangic > DateTime.Now && !CakisiyorMu(aktifRandevular, baslangic, bitis))
                         {
-                            var rBas = r.RandevuTarihi;
-                            var rBit = r.RandevuTarihi.AddMinutes(r.SureDakika);
-                            return baslangic < rBit && bitis > rBas;
-                        });
-
-                        if (!cakisiyor && baslangic > DateTime.Now)
-                        {
-                            sonuc.Add(new UygunSaatDto
+                            saatler.Add(new UygunSaatDto
                             {
                                 VeterinerId = vet.Id,
                                 VeterinerAdi = vet.AdSoyad,
-                                Saat = simdiki.ToString(@"hh\:mm")
+                                Saat = saat.ToString(@"hh\:mm")
                             });
                         }
 
-                        simdiki = simdiki.Add(TimeSpan.FromMinutes(30));
+                        saat = saat.Add(TimeSpan.FromMinutes(30));
                     }
                 }
             }
 
-            return sonuc.OrderBy(x => x.Saat).ThenBy(x => x.VeterinerAdi).ToList();
+            return saatler.OrderBy(x => x.Saat).ThenBy(x => x.VeterinerAdi).ToList();
         }
 
         public async Task<RandevuSonuc> RandevuOlusturAsync(
@@ -88,43 +79,36 @@ namespace VeterinerKlinikSistemi.Services
             if (hizmet == null)
                 return new RandevuSonuc { Basarili = false, Mesaj = "Seçilen hizmet bulunamadı." };
 
-            var hizmetVeriyorMu = await _context.VeterinerHizmetler
+            bool hizmetVar = await _context.VeterinerHizmetler
                 .AnyAsync(vh => vh.VeterinerId == veterinerId && vh.HizmetId == hizmetId);
 
-            if (!hizmetVeriyorMu)
+            if (!hizmetVar)
                 return new RandevuSonuc { Basarili = false, Mesaj = "Bu veteriner seçilen hizmeti vermiyor." };
 
             var baslangicSaat = randevuTarihi.TimeOfDay;
             var bitisSaat = baslangicSaat.Add(TimeSpan.FromMinutes(hizmet.SureDakika));
 
-            var musaitMi = await _context.VeterinerMusaitlikler
-                .AnyAsync(m => m.VeterinerId == veterinerId &&
-                               m.Gun == randevuTarihi.DayOfWeek &&
-                               m.BaslangicSaati <= baslangicSaat &&
-                               m.BitisSaati >= bitisSaat);
+            bool musait = await _context.VeterinerMusaitlikler
+                .AnyAsync(m => m.VeterinerId == veterinerId
+                            && m.Gun == randevuTarihi.DayOfWeek
+                            && m.BaslangicSaati <= baslangicSaat
+                            && m.BitisSaati >= bitisSaat);
 
-            if (!musaitMi)
+            if (!musait)
                 return new RandevuSonuc { Basarili = false, Mesaj = "Veteriner bu gün ve saatte müsait değil." };
 
-            var yeniBitis = randevuTarihi.AddMinutes(hizmet.SureDakika);
-            var gunlukRandevular = await _context.Randevular
-                .Where(r => r.VeterinerId == veterinerId &&
-                            r.RandevuTarihi.Date == randevuTarihi.Date &&
-                            r.Durum != RandevuDurumu.Reddedildi &&
-                            r.Durum != RandevuDurumu.IptalEdildi)
+            var aktifRandevular = await _context.Randevular
+                .Where(r => r.VeterinerId == veterinerId
+                         && r.RandevuTarihi.Date == randevuTarihi.Date
+                         && r.Durum != RandevuDurumu.Reddedildi
+                         && r.Durum != RandevuDurumu.IptalEdildi)
                 .ToListAsync();
 
-            bool cakismaVar = gunlukRandevular.Any(r =>
-            {
-                var rBas = r.RandevuTarihi;
-                var rBit = r.RandevuTarihi.AddMinutes(r.SureDakika);
-                return randevuTarihi < rBit && yeniBitis > rBas;
-            });
-
-            if (cakismaVar)
+            var bitisTarihi = randevuTarihi.AddMinutes(hizmet.SureDakika);
+            if (CakisiyorMu(aktifRandevular, randevuTarihi, bitisTarihi))
                 return new RandevuSonuc { Basarili = false, Mesaj = "Bu saatte hekimin başka randevusu var." };
 
-            var randevu = new Randevu
+            var yeniRandevu = new Randevu
             {
                 EvcilHayvanId = evcilHayvanId,
                 VeterinerId = veterinerId,
@@ -136,10 +120,15 @@ namespace VeterinerKlinikSistemi.Services
                 OlusturulmaTarihi = DateTime.Now
             };
 
-            _context.Randevular.Add(randevu);
+            _context.Randevular.Add(yeniRandevu);
             await _context.SaveChangesAsync();
 
-            return new RandevuSonuc { Basarili = true, Mesaj = "Randevu oluşturuldu ve onay bekliyor.", Randevu = randevu };
+            return new RandevuSonuc
+            {
+                Basarili = true,
+                Mesaj = "Randevu oluşturuldu ve onay bekliyor.",
+                Randevu = yeniRandevu
+            };
         }
 
         public async Task<bool> DurumGuncelleAsync(int randevuId, RandevuDurumu yeniDurum)
@@ -161,6 +150,19 @@ namespace VeterinerKlinikSistemi.Services
             randevu.Durum = RandevuDurumu.Tamamlandi;
             await _context.SaveChangesAsync();
             return true;
+        }
+
+        private bool CakisiyorMu(List<Randevu> randevular, DateTime baslangic, DateTime bitis)
+        {
+            foreach (var r in randevular)
+            {
+                var rBaslangic = r.RandevuTarihi;
+                var rBitis = r.RandevuTarihi.AddMinutes(r.SureDakika);
+
+                if (baslangic < rBitis && bitis > rBaslangic)
+                    return true;
+            }
+            return false;
         }
     }
 }
